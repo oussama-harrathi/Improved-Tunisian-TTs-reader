@@ -4,7 +4,6 @@ let unlocked = false;
 const logEl = document.getElementById('log');
 // let ttsThreshold = 0; // This is no longer the source of truth. Server controls it.
 
-const TTS_DELAY_MS = 10; // Delay in milliseconds (3.5 seconds)
 const donationQueue = [];
 let isPlaying = false;
 
@@ -101,9 +100,7 @@ function processQueue() {
   const { donor, displayAmount, original, arabicText, ttsUrl } = data;
 
   log(`Processing donation from queue: ${donor} (${displayAmount})`);
-
-  setTimeout(() => {
-    log('Attempting to play audio from URL: ' + ttsUrl + ` after ${TTS_DELAY_MS / 1000}s delay.`);
+  log('Attempting to play audio from URL: ' + ttsUrl);
 
   const audio = new Audio(ttsUrl);
   
@@ -137,7 +134,6 @@ function processQueue() {
         log('Error initiating audio playback for ' + donor + ': ' + error.message);
         onAudioEnd(); // Ensure queue processing continues even if play() fails
     });
-  }, TTS_DELAY_MS);
 }
 
 socket.on('donation', function(data) {

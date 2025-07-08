@@ -5,7 +5,8 @@ import bodyParser from 'body-parser';
 import { Server } from 'socket.io';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { Readable } from 'stream';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -15,7 +16,11 @@ const __dirname = path.dirname(__filename);
 
 // Initialize Express
 const app = express();
-app.use(bodyParser.json());
+app.use(bodyParser.json({
+  verify: (req, res, buf) => {
+    req.rawBody = buf;
+  }
+}));
 
 // Serve static files from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
@@ -40,8 +45,51 @@ if (!elevenLabsApiKey) {
 }
 const elevenlabs = new ElevenLabsClient({ apiKey: elevenLabsApiKey });
 
-// Initialize GoogleGenAI
-const ai = new GoogleGenAI({ apiKey });
+// Initialize GoogleGenAI with the new library
+const genAI = new GoogleGenerativeAI(apiKey);
+
+// --- System Instruction for Gemini: Defined ONCE for efficiency ---
+const TUNISIAN_ARABIZI_SYSTEM_PROMPT = `You are an expert linguist specializing in Tunisian Arabizi. Your sole function is to convert Tunisian Arabizi text into fully vocalized Arabic script that reflects *native Tunisian* pronunciation and spelling, following these exact rules:
+
+1. **Dialectal Pronunciation**
+   - Render Tunisian sounds exactly: "ch" → ش, "kh" → خ, "gh" → غ, "dj"/"j" → ج, 7 is ح, 3 is ع, and 2 is ء.
+   - Represent long vowels and elisions: "ana" → "أنا", "tawa" → "تَوَّا," "yemma" → "يِمَّا."
+   - **Vowel Ambiguity:** Use context to resolve ambiguity. E.g., "hayet" (life) must be **حَيَاةْ** (with an alif), not "حَيَّةْ".
+   - "g" (like "Gouba") is always ڨ. "q" is ق for Classical words, but ڨ if spoken as "g" in Tunisian.
+
+2. **Tā' Marbūṭa (ة)**
+   - In final position for dialectal words, do **not** use ة. Replace with "ه" if it sounds like /-a/, or omit if silent.
+   - Keep ة for intended Classical/Modern Standard words (e.g., "madīnah").
+
+3. **Foreign Words (French, English, etc.)**
+   - **Do not** translate. Keep them in their original Latin script (e.g., "merci," "please," "content," "stream," "game").
+
+4. **Abbreviations and Chat Shortcuts**
+   - Expand English shortcuts to full words in Latin script: "btw" → "By the way," "pls" → "please."
+   - Render dialectal Arabizi shortcuts phonetically in Arabic: "m3kky" → "معَاكِّي".
+
+5. **Name Normalization**
+   - Any variation of "gouba" ("gbaw," "goobewi," "guba," etc.) must become **ڨُوبَا**.
+   - Any variation of "makki" ("m3kky," "m3ki," etc.) must become **مَاكِّي**.
+
+6. **No Extra Text**
+   - Return **only** the fully vocalized Arabic script. No explanations, no romanization, no extra punctuation.
+
+7. **Examples (Follow these patterns exactly)**
+   - \`n7eb nemchi na9ra ama manjjmtch\` → \`نْحِب نَمْشِي نَقْرَا أَمَّا مَا نْجَّمْتْش\`
+   - \`sbah elkhir gooba kifech 7alek please\` → \`صْبَاحْ الْخِير ڨُوبَا كِيفِيش حَالِك please\`
+   - \`m3kky ma t7ebch tl3eb bl3arbiya\` → \`مَاكِّي مَا تْحِبْش تْلْعَبْ بْلْعَرْبِيَّة\`
+   - \`merci bros\` → \`merci bros\`
+   - \`MAHREZ 94\` → \`مَحْرِزْ أَرْبَعَة و تِسْعُون\`
+   - \`chna3mel b 84 diamonds\` → \`شْنَعْمِلْ ب أَرْبَعَة و ثَمَانُون diamonds\`
+
+8. **Numeric Handling**
+   - Digits inside an Arabizi word are consonants (7→ح, 3→ع, 2→ء), not numbers.
+   - Convert stand-alone numbers (surrounded by whitespace/punctuation) to vocalized Arabic words.
+   - If a number is followed by a unit (dt, tnd, $, diamonds), convert the number part to words and keep the unit in Latin script.
+   - Examples: "94" → "أَرْبَعَة و تِسْعُون", but "3asba" → "عَصْبَة".
+
+Your task is to take the user's input and apply these rules. Respond with **only** the final, fully vocalized Tunisian Arabic text.`;
 
 // Helper: Use Google Gemini 2.0 Flash API to convert mixed Arabizi → Arabic script
 async function arabiziToArabic(text) {
@@ -57,71 +105,45 @@ async function arabiziToArabic(text) {
       return ''; // Return empty string to prevent TTS
   }
 
-  const prompt = `Be smart,use your knowledge in Tunisian and Convert the following Tunisian Arabizi text into fully vocalized Arabic script that reflects *native Tunisian* pronunciation and spelling, with these exact rules:
-
-1. **Dialectal Pronunciation**  
-   - Render Tunisian sounds exactly: e.g., "ch" → ش, "kh" → خ, "gh" → غ, "dj"/"j" → ج (as pronounced in Tunisia), 7 is ح, 3 is ع, and 2 is ء.
-   - Represent long vowels and common elisions: for example, write "أنا" for "ana," "tawa" → "تَوَّا," "yemma" → "يِمَّا."  
-   - **Vowel Ambiguity:** Pay very close attention to context to resolve ambiguity. A common mistake is misinterpreting vowels. For instance, the word "hayet" (life) should be written as **حَيَاةْ** (with an alif), not as "حَيَّةْ". Use the surrounding words to choose the correct meaning and spelling.
-   - For "g" (as in "Gouba"), always use ڨ. For "q" when it's the standard Qāf (e.g., in words of Classical origin), use ق, but if it's spoken "g" in Tunisian, use ڨ.
-
-2. **Tā' Marbūṭa (ة)**  
-   - In final position, **do not** include ة for dialectal words that are not pronounced. Instead, either replace with "ه" if it sounds like /-a/, or drop it completely if truly silent.  
-   - If the writer clearly intends a Classical/Modern Standard word ending in ة (e.g., "madīnah"), keep ة and vocalize it as normal.
-
-3. **Foreign Words (French, English, etc.)**  
-   - Do **not** translate foreign words into Arabic. Keep them in their original Latin script exactly as they appear.  
-   - Do **not** convert "merci," "please," "content," etc., into Arabic equivalents. Preserve "merci," "please," "contenu," "stream," "game," etc., as-is.
-
-4. **Abbreviations and Chat Shortcuts**  
-   - Expand common shortcuts into full English words, but in Latin script. For instance, "btw" → "By the way," "IK" → "I know," "pls" → "please."  
-   - If an abbreviation in Arabizi is dialectal (e.g., "m3kky" → "ma3akki"), render it phonetically in Arabic ("معَاكِّي").
-
-5. **Name Normalization**  
-   - Any variation of the name "gouba" ("gbaw," "goobewi," "guba," "ghouba," etc.) must become **ڨُوبَا**.  
-   - Any variation of "makki" ("m3kky," "m3ki," etc.) must become **مَاكِّي**.
-
-6. **No Extra Text**  
-   - Return **only** the vocalized Arabic script that a Tunisian speaker would naturally read. Do **not** include any explanations, romanization, or any punctuation besides standard Arabic diacritics.  
-   - Do **not** output the original input or any metadata—only the final Arabic line(s).
-
-7. **Examples for Clarity (you must follow these patterns exactly)**  
-   - Input: \`n7eb nemchi na9ra ama manjjmtch\`  
-     Output: \`نْحِب نَمْشِي نَقْرَا أَمَّا مَا نْجَّمْتْش\`  
-   - Input: \`sbah elkhir gooba kifech 7alek please\`  
-     Output: \`صْبَاحْ الْخِير ڨُوبَا كِيفِيش حَالِك please\`  
-   - Input: \`m3kky ma t7ebch tl3eb bl3arbiya\`  
-     Output: \`مَاكِّي مَا تْحِبْش تْلْعَبْ بْلْعَرْبِيَّة\`  
-   - Input: \`merci bros\`  
-     Output: \`merci bros\`
-   - Input: \`MAHREZ 94\`
-     Output: \`مَحْرِزْ أَرْبَعَة و تِسْعُون\`
-   - Input: \`chna3mel b 84 diamonds\`
-     Output: \`شْنَعْمِلْ ب أَرْبَعَة و ثَمَانُون diamonds\`
-
-8. **Numeric Handling**  
-   - If a digit is used **inside an Arabizi word** to represent a consonant (e.g., 7 → ح, 3 → ع, 2 → ء), treat it as that consonant (Rule 1) and **do not** convert it to a number.  
-   - Only convert a sequence of digits into fully vocalized Arabic number words when it is a **stand-alone number** (i.e., surrounded by whitespace or punctuation and **not** immediately attached to Latin letters).
-   - If a digit is immediately followed by a currency or unit abbreviation such as “dt”, “tnd”, “usd”, “eur”, “€”, “$”, “diamonds” …, treat the digit part as a stand-alone number → convert it to words. Keep the abbreviation in Latin script exactly as written.
-   - Examples: "94" → "أَرْبَعَة و تِسْعُون", but "3asba" → "عَصْبَة".
-
-Below is the input. Return **only** the fully vocalized Tunisian Arabic text following all rules above. Do **not** add commentary.
-
-Input: "${cleanedText}"`;
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-preview-05-20',
-      contents: prompt,
+    // FINAL, DEFINITIVE IMPLEMENTATION: Using the simplest and most direct method
+    // with the correct library, which should have been done from the start.
+    const model = genAI.getGenerativeModel({ 
+        model: "gemini-2.5-flash-preview-05-20", // User's specified model
+        systemInstruction: TUNISIAN_ARABIZI_SYSTEM_PROMPT,
+        safetySettings: [
+            { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
+            { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
+            { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+            { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
+        ],
       generationConfig: {
-        temperature: 0.0,
-        maxOutputTokens: 200 // Max output from Gemini itself
-      }
+            temperature: 0.1,
+            maxOutputTokens: 8192, // Increased to allow much longer outputs
+        },
     });
-    let arabic = response.text?.trim();
+
+    const result = await model.generateContent(cleanedText);
+    const response = result.response;
+
+    // --- Robust check for empty response (removed safety check since we want all content) ---
+    if (!response || !response.candidates || response.candidates.length === 0) {
+        console.error("Gemini Error: Response was empty or invalid.");
+        console.log("FULL GEMINI RESPONSE OBJECT:", JSON.stringify(result, null, 2));
+        return cleanedText; // Fallback to original text
+    }
+
+    let arabic = response.text().trim();
+
+    if (!arabic) {
+        console.error("Gemini Warning: Response was valid but contained no text. This might indicate an issue with the prompt or a silent block.");
+        console.log("FULL GEMINI RESPONSE OBJECT:", JSON.stringify(result, null, 2));
+        return cleanedText;
+    }
+
     console.log('Converted Arabic (raw from Gemini):', arabic);
 
-    // If Gemini still includes explanations, try to extract the core Arabic part
-    // This is a heuristic and might need refinement based on Gemini's typical verbose output
+    // This cleanup logic remains useful in case the model adds extra formatting.
     if (arabic && arabic.includes('**')) { // Assuming Gemini might use markdown for emphasis
         const boldParts = arabic.match(/\*\*(.*?)\*\*/g);
         if (boldParts && boldParts.length > 0) {
@@ -134,13 +156,10 @@ Input: "${cleanedText}"`;
         arabic = arabic.split('\n').find(line => line.trim().length > 0) || arabic;
     }
 
-    // Ensure the text is not too long for gTTS
-    if (arabic && arabic.length > 190) {
-      arabic = arabic.substring(0, 190);
-      console.log('Truncated Arabic for TTS:', arabic);
-    }
+    // NO TRUNCATION - Allow full messages regardless of content
+    // ElevenLabs has a much higher limit (2500+ characters) so we don't need to truncate
 
-    console.log('Processed Arabic for TTS:', arabic);
+    console.log('Processed Arabic for TTS (full message):', arabic);
     return arabic || cleanedText; // Fallback to cleaned original if conversion fails
   } catch (err) {
     console.error('Gemini conversion error:', err);
@@ -181,19 +200,36 @@ io.on('connection', (socket) => {
 // Webhook endpoint - UPDATED FOR OFFICIAL BA9CHICH PAYLOAD
 app.post('/webhook', async (req, res) => {
     console.log("!!!!!!!!!! /webhook ENDPOINT HIT !!!!!!!!!!");
-    console.log("Official Ba9chich Webhook Received!");
 
-    // IMPORTANT: Implement signature verification if Ba9chich provides a secret key and signature header
-    // const receivedSignature = req.headers['x-ba9chich-signature']; // Example header
-    // const BA9CHICH_WEBHOOK_SECRET = process.env.BA9CHICH_WEBHOOK_SECRET;
-    // if (!BA9CHICH_WEBHOOK_SECRET) {
-    //     console.warn("BA9CHICH_WEBHOOK_SECRET is not set. Skipping signature verification. THIS IS INSECURE for production.");
-    // } else if (!isValidBa9chichSignature(req.rawBody || JSON.stringify(req.body), receivedSignature, BA9CHICH_WEBHOOK_SECRET)) {
-    //     console.error("Invalid Ba9chich webhook signature.");
-    //     return res.status(400).send("Invalid signature.");
-    // }
-    // Note: For req.rawBody, you might need to use a different middleware than bodyParser.json(),
-    // or bodyParser.json({ verify: (req, res, buf) => { req.rawBody = buf.toString() } })
+    // --- (OPT-IN) SIGNATURE VERIFICATION ---
+    const BA9CHICH_WEBHOOK_SECRET = process.env.BA9CHICH_WEBHOOK_SECRET;
+
+    if (BA9CHICH_WEBHOOK_SECRET) {
+        // A secret is configured, so we MUST verify the signature
+        const receivedSignature = req.headers['x-ba9chich-signature']; // Or whatever header Ba9chich uses
+
+        if (!receivedSignature) {
+            console.error("Webhook rejected: BA9CHICH_WEBHOOK_SECRET is set, but no signature header was received from Ba9chich.");
+            return res.status(401).send("Signature missing.");
+        }
+
+        const calculatedSignature = crypto
+            .createHmac('sha256', BA9CHICH_WEBHOOK_SECRET)
+            .update(req.rawBody)
+            .digest('hex');
+
+        if (calculatedSignature !== receivedSignature) {
+            console.error("Webhook rejected: Invalid signature.");
+            return res.status(403).send("Invalid signature.");
+        }
+        console.log("Webhook signature verified successfully.");
+    } else {
+        // No secret is configured. Log a warning and proceed.
+        console.warn("WARNING: BA9CHICH_WEBHOOK_SECRET is not set. Skipping signature verification. THIS IS INSECURE.");
+    }
+    // --- END SIGNATURE VERIFICATION ---
+
+    console.log("Official Ba9chich Webhook Received!");
 
     const paymentData = req.body;
     console.log("Payment Data:", JSON.stringify(paymentData, null, 2));
@@ -269,7 +305,8 @@ app.get('/audio', async (req, res) => {
   const text = req.query.text;
   if (!text) return res.status(400).send('Missing text query');
   try {
-    const audioStream = await elevenlabs.textToSpeech.stream("OfGMGmhShO8iL9jCkXy8", {
+    const voiceId = process.env.ELEVENLABS_VOICE_ID || "OfGMGmhShO8iL9jCkXy8"; // Fallback to default if not set
+    const audioStream = await elevenlabs.textToSpeech.stream(voiceId, {
       text: text,
       modelId: "eleven_multilingual_v2",
       outputFormat: "mp3_44100_128",
