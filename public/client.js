@@ -14,6 +14,49 @@ function log(msg) {
   console.log(msg); // Log to browser console
 }
 
+function getRoomId() {
+  // Get room from URL param ?room=ROOM_ID, fall back to localStorage, default 'default'
+  const url = new URL(window.location.href);
+  const urlRoom = url.searchParams.get('room');
+  const storedRoom = localStorage.getItem('roomId');
+  const room = urlRoom || storedRoom || 'default';
+  if (room !== storedRoom) {
+    localStorage.setItem('roomId', room);
+  }
+  return room;
+}
+
+// Join room ASAP (also re-join on reconnect)
+const roomId = getRoomId();
+
+function joinRoom() {
+  socket.emit('join_room', roomId);
+  log('Requested to join room: ' + roomId);
+}
+
+// Ensure join happens after the socket is connected
+socket.on('connect', () => {
+  log('Socket connected: ' + socket.id);
+  joinRoom();
+});
+
+socket.on('reconnect', () => {
+  log('Socket reconnected: ' + socket.id);
+  joinRoom();
+});
+
+// Fallback: attempt join immediately (in case library buffers emits before connect)
+joinRoom();
+
+socket.on('connect_error', (err) => {
+  log('Socket connect error: ' + (err?.message || err));
+});
+
+socket.on('room_joined', (rid) => {
+  log('Joined room: ' + rid);
+});
+
+
 document.addEventListener('DOMContentLoaded', () => {
   const enableBtn = document.getElementById('enableBtn');
   const ttsControls = document.getElementById('tts-controls');
@@ -69,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
   thresholdBtns.forEach(btn => {
     btn.addEventListener('click', () => {
         const thresholdValue = btn.dataset.threshold;
-        log(`UI: Clicked threshold > ${thresholdValue}. Sending to server.`);
+        log(`UI: Clicked threshold > ${thresholdValue}. Sending to server for room ${roomId}.`);
         // Emit the new threshold value to the server
         socket.emit('set_threshold', thresholdValue);
     });
@@ -163,4 +206,4 @@ socket.on('donation', function(data) {
   log('Donation from ' + donor + ' added to queue.');
   donationQueue.push(data);
   processQueue(); // Attempt to process the queue
-}); 
+});

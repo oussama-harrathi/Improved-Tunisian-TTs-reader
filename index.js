@@ -52,7 +52,7 @@ const genAI = new GoogleGenerativeAI(apiKey);
 const TUNISIAN_ARABIZI_SYSTEM_PROMPT = `You are an expert linguist specializing in Tunisian Arabizi. Your sole function is to convert Tunisian Arabizi text into fully vocalized Arabic script that reflects *native Tunisian* pronunciation and spelling, following these exact rules:
 
 1. **Dialectal Pronunciation**
-   - Render Tunisian sounds exactly: "ch" → ش, "kh" → خ, "gh" → غ, "dj"/"j" → ج, 7 is ح, 3 is ع, and 2 is ء.
+   - Render Tunisian sounds exactly: "ch" → ش, "kh" → خ, "gh" → غ, "dj"/"j" → ج, "th" → ث, "dh" → ذ, 7 is ح, 3 is ع, and 2 is ء.
    - Represent long vowels and elisions: "ana" → "أنا", "tawa" → "تَوَّا," "yemma" → "يِمَّا."
    - **Vowel Ambiguity:** Use context to resolve ambiguity. E.g., "hayet" (life) must be **حَيَاةْ** (with an alif), not "حَيَّةْ".
    - "g" (like "Gouba") is always ڨ. "q" is ق for Classical words, but ڨ if spoken as "g" in Tunisian.
@@ -89,7 +89,7 @@ const TUNISIAN_ARABIZI_SYSTEM_PROMPT = `You are an expert linguist specializing 
    - If a number is followed by a unit (dt, tnd, $, diamonds), convert the number part to words and keep the unit in Latin script.
    - Examples: "94" → "أَرْبَعَة و تِسْعُون", but "3asba" → "عَصْبَة".
 
-Your task is to take the user's input and apply these rules. Respond with **only** the final, fully vocalized Tunisian Arabic text.`;
+Your task is to take the user's input and apply these rules. Respond with **only** the final, fully vocalized Tunisian Arabic text since it will be read by ElevenLabs.`;
 
 // Helper: Use Google Gemini 2.0 Flash API to convert mixed Arabizi → Arabic script
 async function arabiziToArabic(text) {
@@ -171,29 +171,71 @@ async function arabiziToArabic(text) {
 const server = app.listen(3000, '0.0.0.0', () => {
     console.log('Bridge running at http://0.0.0.0:3000');
 });
-const io = new Server(server);
+const io = new Server(server, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    }
+});
 
-let ttsMinimumAmount = 0; // Default: No minimum. Any amount will be read.
+// Store room-specific settings
+const roomSettings = new Map(); // roomId -> { ttsMinimumAmount: number }
+
+// Helper function to get or create room settings
+function getRoomSettings(roomId) {
+    if (!roomSettings.has(roomId)) {
+        roomSettings.set(roomId, { ttsMinimumAmount: 0 });
+    }
+    return roomSettings.get(roomId);
+}
 
 io.on('connection', (socket) => {
-    console.log('A client connected. Sending current threshold:', ttsMinimumAmount);
-    // Send the current threshold to the newly connected client so its UI is in sync
-    socket.emit('threshold_update', ttsMinimumAmount);
+    console.log('A client connected:', socket.id);
+    let currentRoom = null;
 
+    // Handle room joining
+    socket.on('join_room', (roomId) => {
+        if (currentRoom) {
+            socket.leave(currentRoom);
+            console.log(`Socket ${socket.id} left room: ${currentRoom}`);
+        }
+
+        currentRoom = roomId;
+        socket.join(roomId);
+        console.log(`Socket ${socket.id} joined room: ${roomId}`);
+
+        // Send room-specific threshold to the client
+        const settings = getRoomSettings(roomId);
+        socket.emit('threshold_update', settings.ttsMinimumAmount);
+        socket.emit('room_joined', roomId);
+    });
+
+    // Handle threshold changes (now room-specific)
     socket.on('set_threshold', (newThreshold) => {
+        if (!currentRoom) {
+            socket.emit('error', 'You must join a room before setting threshold');
+            return;
+        }
+
         const threshold = parseInt(newThreshold, 10);
         if (!isNaN(threshold) && threshold >= 0) {
-            ttsMinimumAmount = threshold;
-            console.log(`SERVER: TTS minimum amount set to > ${ttsMinimumAmount}`);
-            // Broadcast the change to all clients so their UIs update
-            io.emit('threshold_update', ttsMinimumAmount);
+            const settings = getRoomSettings(currentRoom);
+            settings.ttsMinimumAmount = threshold;
+            console.log(`SERVER: Room ${currentRoom} TTS minimum amount set to > ${threshold}`);
+            
+            // Broadcast the change to all clients in this room
+            io.to(currentRoom).emit('threshold_update', threshold);
         } else {
             console.log(`SERVER: Received invalid threshold value from client: ${newThreshold}`);
         }
     });
 
     socket.on('disconnect', () => {
-        console.log('A client disconnected.');
+        if (currentRoom) {
+            console.log(`Socket ${socket.id} disconnected from room: ${currentRoom}`);
+        } else {
+            console.log(`Socket ${socket.id} disconnected (no room)`);
+        }
     });
 });
 
@@ -236,6 +278,10 @@ app.post('/webhook', async (req, res) => {
 
     const { paymentID, message, donor, amount, asset } = paymentData;
 
+    // Determine target room for this webhook (from query or header), default to 'default'
+    const roomId = (req.query.room || req.headers['x-room-id'] || 'default').toString();
+    const roomCfg = getRoomSettings(roomId);
+
     // Validate required fields based on Ba9chich schema
     if (typeof paymentID === 'undefined' || typeof amount === 'undefined' || typeof asset === 'undefined') {
         console.error('Webhook error: Missing required fields (paymentID, amount, or asset).', paymentData);
@@ -247,11 +293,11 @@ app.post('/webhook', async (req, res) => {
 
     // --- Process the data asynchronously after we've already responded ---
 
-    // SERVER-SIDE THRESHOLD CHECK
+    // SERVER-SIDE THRESHOLD CHECK (room-specific)
     // The buttons are labeled "> 10", so if threshold is 10, amounts of 10 or less are skipped.
     // We only apply this to 'DIAMONDS'. The check is case-insensitive and handles singular/plural.
-    if (asset?.name?.toLowerCase().startsWith('diamond') && amount < ttsMinimumAmount) {
-        console.log(`Webhook: Donation of ${amount} ${asset.name} is below threshold of ${ttsMinimumAmount}. Skipping TTS processing.`);
+    if (asset?.name?.toLowerCase().startsWith('diamond') && amount < roomCfg.ttsMinimumAmount) {
+        console.log(`Webhook [room:${roomId}]: Donation of ${amount} ${asset.name} is below threshold of ${roomCfg.ttsMinimumAmount}. Skipping TTS processing.`);
         return; // Exit without processing
     }
 
@@ -262,7 +308,7 @@ app.post('/webhook', async (req, res) => {
     }
     if (!message) {
         console.log('Webhook: No message provided.');
-        io.emit('donation_nomessage', { // Emit a different event for no-message donations if needed
+        io.to(roomId).emit('donation_nomessage', { // Emit a different event for no-message donations if needed
             donor: donor?.username || 'Anonymous',
             amount: amount,
             asset: asset?.name
@@ -278,7 +324,7 @@ app.post('/webhook', async (req, res) => {
     const localTtsUrl = `/audio?text=${encodeURIComponent(arabicText)}`;
     console.log('Emitting local TTS URL to client:', localTtsUrl);
 
-    io.emit('donation', {
+    io.to(roomId).emit('donation', {
       paymentID,
       donor: donorName,
       displayAmount: donationAmount,
@@ -305,16 +351,17 @@ app.get('/audio', async (req, res) => {
   const text = req.query.text;
   if (!text) return res.status(400).send('Missing text query');
   try {
-    const voiceId = process.env.ELEVENLABS_VOICE_ID || "OfGMGmhShO8iL9jCkXy8"; // Fallback to default if not set
+    const voiceId = "mRdG9GYEjJmIzqbYTidv"; // Updated to user-specified voice ID
     const audioStream = await elevenlabs.textToSpeech.stream(voiceId, {
       text: text,
       modelId: "eleven_multilingual_v2",
       outputFormat: "mp3_44100_128",
       voiceSettings: {
-        stability: 0.5,
-        similarity_boost: 0.3,
-        style: 0.0,
-        use_speaker_boost: true
+        stability: 0.5, // 50%
+        similarity_boost: 0.8, // 80%
+        style: 0.5, // 50%
+        use_speaker_boost: true, // true
+        speed: 0.95 // 0.95
       }
     });
 
