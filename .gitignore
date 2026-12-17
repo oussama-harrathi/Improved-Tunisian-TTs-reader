@@ -1,5 +1,10 @@
-# Dependencies
 node_modules/
-
-# Environment variables
-.env 
+.env
+.env.*
+!.env.example
+.data/
+.tools/
+*.log
+*.stackdump
+test-results/
+playwright-report/

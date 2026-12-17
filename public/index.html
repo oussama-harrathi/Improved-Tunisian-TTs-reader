@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sout · Tunisian donation reader</title>
+  <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+  <script defer src="/socket.io/socket.io.js"></script><script type="module" src="/client.js"></script>
+</head>
+<body>
+  <main id="login" class="welcome" hidden>
+    <div class="brand"><img src="/mark.svg" alt="">Sout</div>
+    <section class="intro">
+      <div class="wave" aria-hidden="true"></div>
+      <span class="eyebrow">TUNISIAN DONATION READER</span>
+      <h1>Give your stream<br>a Tunisian voice.</h1>
+      <div id="demos" hidden>
+        <p>Choose a local demo. Each streamer has a private queue and OBS link. Open a second tab to try both.</p>
+        <div class="row"><button data-demo="Gouba"><b>G</b> Gouba <span>↗</span></button>
+          <button data-demo="Makki"><b>M</b> Makki <span>↗</span></button></div>
+        <small>Simulated donations · Local audio cue by default</small>
+      </div>
+      <form id="credentials" hidden>
+        <label>Email<input type="email" name="email" autocomplete="username" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <button>Sign in</button>
+      </form>
+    </section>
+  </main>
+  <div id="workspace" hidden>
+    <aside>
+      <div class="brand"><img src="/mark.svg" alt="">Sout</div>
+      <nav>
+        <button data-page="studio" class="selected"><svg><use href="#studioIcon"/></svg>Studio</button>
+        <button data-page="settings"><svg><use href="#settingsIcon"/></svg>Voice &amp; filters</button>
+        <button data-page="stats"><svg><use href="#statsIcon"/></svg>Measurements</button>
+      </nav>
+      <div class="sideBottom">
+        <p class="eyebrow">TODAY · UTC</p>
+        <div id="usage"></div>
+        <div class="account"><b id="avatar"></b><strong id="name"></strong><button class="link" id="logout">Sign out</button></div>
+      </div>
+    </aside>
+    <main class="content">
+      <header><h1 id="heading">Studio</h1><span class="badge" id="mode">Simulation</span></header>
+      <section id="studio">
+        <section id="guide" hidden class="card">
+          <div class="title"><h2>Off-air recording test</h2><button class="link" id="endTest">End test &amp; exit</button></div>
+          <small>Temporary Makki room · Changes stay here. Close this test with End test or Ctrl+C in its terminal.</small>
+          <div class="guide-steps">
+            <section><strong>1 · Check Makki</strong><p id="guideVoice"></p><small id="guideSettings"></small></section>
+            <section><strong>2 · Connect one source</strong>
+              <p>Close extra overlays. Copy the private OBS link below into one OBS Browser Source. Keep it off stream.</p>
+              <small>Check the source is unmuted and routed to a recording track in OBS.</small></section>
+            <section><strong>3 · Start recording</strong>
+              <p>Stay off-air. Start a local OBS recording, then create the sample and review it below.</p>
+              <small>The sample is free. Only explicit approval enables paid providers for this payment.</small></section>
+          </div>
+        </section>
+        <div class="hero">
+          <div class="wave" aria-hidden="true"></div>
+          <div class="row"><span id="status" class="dot">Waiting for OBS</span><span id="minimum"></span></div>
+          <h2>Stream playback</h2>
+          <p id="help">Open the overlay here or paste its link into an OBS Browser Source.</p>
+          <div class="row">
+            <button id="open">Open overlay ↗</button>
+            <button class="glass" id="copy"><svg><use href="#copyIcon"/></svg>Copy OBS link</button>
+            <button class="link" id="rotate">Rotate link</button>
+          </div>
+        </div>
+        <div class="connection row"><span class="dot" id="webhookState">Ba9chich · Disconnected</span><button class="link" id="connect">Connect Ba9chich ↗</button></div>
+        <section id="guideSample" class="card" hidden>
+          <div class="row"><button id="generateSample">Create 10-Diamond sample</button>
+            <span id="guideState" role="status"></span></div>
+          <small id="guideHint"></small>
+        </section>
+        <div id="lastDelivery" hidden></div>
+        <section id="guideResult" class="card" hidden>
+          <h2>Recording check</h2>
+          <p id="guideReading" dir="auto"></p>
+          <p id="guideProviders"></p>
+          <small id="guideTimings"></small>
+          <p id="guideAudit" role="status"></p>
+          <button id="guideReload" class="secondary" hidden>Refresh &amp; check for replay</button>
+          <div id="guideConfirm" hidden>
+            <p>Stop recording and listen back. Did the sentence play exactly once? An overlay event cannot prove audible sound.</p>
+            <div class="row"><button id="heardOnce">Yes, exactly once</button>
+              <button id="heardIssue" class="secondary">No, troubleshoot</button></div>
+          </div>
+          <p id="guideVerdict" role="status"></p>
+        </section>
+        <div class="columns">
+          <section class="card">
+            <div class="title"><h2>Test donation</h2><button class="link" id="example">Next example ↻</button></div>
+            <label>Original message<textarea id="original" dir="auto" maxlength="350" rows="2"></textarea></label>
+            <div class="row fields">
+              <label>Diamonds<input id="amount" type="number" value="10" min="0" max="1000000"></label>
+              <label>Conversion<select id="converter"></select></label>
+              <label>Speech<select id="speech"></select></label>
+            </div>
+            <label>Spoken reading <span>· optional override</span>
+              <textarea id="reading" dir="auto" rows="2" maxlength="700" placeholder="Leave empty to convert the message"></textarea>
+            </label>
+            <div class="row mini"><button id="save" class="link">Save phrase</button><button id="forget" class="link">Forget phrase</button></div>
+            <p class="hint" id="notice"></p>
+            <label id="paidLabel" class="checkbox" hidden><input type="checkbox" id="paid"> I approve provider usage for this test.</label>
+            <div class="row actions">
+              <button id="send">Send to overlay</button>
+              <button id="preview" class="secondary"><svg><use href="#playIcon"/></svg>Private preview</button>
+            </div>
+            <small>Both use your saved filters. Only a private preview plays here.</small>
+          </section>
+          <section class="card activity">
+            <div class="title"><h2>Activity</h2><span class="badge" id="count"></span></div>
+            <div class="row controls">
+              <button id="skip" class="secondary"><svg><use href="#skipIcon"/></svg>Skip</button>
+              <button id="clear" class="secondary">Clear queue</button>
+            </div>
+            <div id="history"></div>
+          </section>
+        </div>
+      </section>
+      <form id="settings" class="card" hidden>
+        <div class="title"><h2>Playback</h2><label class="checkbox"><input type="checkbox" name="enabled"> TTS enabled</label></div>
+        <div class="row fields">
+          <label>Minimum diamonds (inclusive)<input name="minimum" type="number" min="0" max="1000000" required></label>
+          <label>Volume <output id="volumeOut"></output><input name="volume" type="range" min="0" max="1" step=".05"></label>
+          <label>Speed <output id="speedOut"></output><input name="speed" type="range" min=".7" max="1.2" step=".05"></label>
+        </div>
+        <h2>Incoming Ba9chich donations</h2>
+        <small>Each payment needs your approval before Sout can use paid providers or play it on OBS. Manual tests have separate model selectors.</small>
+        <div class="row fields donation-models">
+          <label>Conversion model<select name="donationConverter" id="donationConverter"></select></label>
+          <label>ElevenLabs speech model<select name="donationSpeech" id="donationSpeech"></select></label>
+        </div>
+        <label>ElevenLabs voice ID<input name="voice" maxlength="80" required></label>
+        <small>This voice is shared by your approved donations and manual tests. Sout checks access before generating speech.</small>
+        <h2>Moderation &amp; pronunciation</h2>
+        <label>Blocked words or phrases <span>· one per line</span><textarea name="blocked" rows="3" dir="auto"></textarea></label>
+        <label>Spoken overrides <span>· one word = reading per line</span><textarea name="nicknames" rows="4" placeholder="m3kky = ماكّي"></textarea></label>
+        <small>Gouba and Makki spellings are built in. Add a spelling here to change it for your stream.</small>
+        <button>Save settings</button>
+      </form>
+      <section class="card" id="stats" hidden>
+        <div class="title"><h2>Conversion history</h2><span class="badge">UTC</span></div>
+        <p>Local cue changes only the audio. Each conversion below shows whether a provider was contacted. Token cost uses provider usage and standard USD rates. The reserved budget covers both conversion and speech.</p>
+        <div id="conversions"></div>
+        <div class="row" id="paging" hidden>
+          <button type="button" class="secondary" id="newer">← Newer</button>
+          <button type="button" class="secondary" id="older">Older →</button>
+        </div>
+        <h2>Playback measurements</h2>
+        <p>Last 200 events. Timings show median / p95 in milliseconds for successful tests. First audio and browser start include queue time. Idle means a wait of 100 ms or less.</p>
+        <p>For uncached provider tests up to 100 characters on an idle queue, the provisional goal is 2,000 ms to browser playback. Simulations cannot measure AI performance.</p>
+        <div id="reports"></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="connection" aria-labelledby="webhookHeading">
+    <div class="title"><h2 id="webhookHeading">Connect Ba9chich</h2><button class="link" id="dismiss">Close</button></div>
+    <div class="row"><strong id="linkState"></strong><span class="badge" id="linkType"></span></div>
+    <p id="linkHelp"></p>
+    <div class="row">
+      <button id="createHook">Create webhook URL</button>
+      <button id="copyHook" hidden>Copy webhook URL</button>
+      <button id="toggleHook" class="secondary" hidden>Disable in Sout</button>
+      <button id="rotateHook" class="link" hidden>Replace URL</button>
+      <button id="disconnect" class="link" hidden>Disconnect</button>
+    </div>
+    <ol>
+      <li>Create and copy your private HTTPS webhook URL. Keep it separate from your OBS link.</li>
+      <li>In Ba9chich, enable the webhook, paste this link into <strong>Webhook URL</strong> and <strong>save</strong>.</li>
+      <li>Click <strong>Watch for delivery</strong> here, then <strong>Simulate a payment of 1 Diamond</strong> in Ba9chich. Compare the next payment ID, amount and time with Ba9chich. Even a skipped payment appears here.</li>
+    </ol>
+    <details><summary>Replace, pause or disconnect</summary>
+      <p>Replacing instantly revokes the old link and enables the new one. Copy the replacement, update Ba9chich and save. Disabling in Sout pauses this URL. Disconnecting revokes it permanently. Disable the webhook in Ba9chich and save there too.</p>
+    </details>
+    <p class="hint">Anyone with the URL can submit an event. Verify the payment and message in Ba9chich before approving paid speech on OBS. A private cue plays a free chime in this tab only.</p>
+    <div class="row"><button id="watchHook" class="secondary">Watch for delivery</button><button id="checkHook" class="link">Refresh</button></div>
+    <div id="hookNotice" role="status"></div>
+    <div class="title"><h2 id="inboxHeading">Incoming deliveries</h2>
+      <button class="link" id="newestDeliveries" hidden>Newest</button></div>
+    <div id="webhookInbox"></div>
+    <button class="link" id="olderDeliveries" hidden>Older deliveries →</button>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="studioIcon" viewBox="0 0 24 24"><path d="M3 9v6m4-10v14M12 2v20m5-16v12m4-9v6"/></symbol>
+    <symbol id="settingsIcon" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="statsIcon" viewBox="0 0 24 24"><path d="M4 20v-6m6 6V7m6 13V3m5 17H2"/></symbol>
+    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5V3H4a1 1 0 0 0-1 1v12h2"/></symbol>
+    <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+    <symbol id="skipIcon" viewBox="0 0 24 24"><path d="M4 5l11 7-11 7zM19 5v14"/></symbol>
+  </svg>
+</body></html>
