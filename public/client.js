@@ -42,7 +42,8 @@ function action(node, callback) {
     finally { node.disabled = false; }
   };
 }
-function signOut() {
+function signOut(expired = false) {
+  if (expired) sessionStorage.setItem('expired', '1');
   sessionStorage.removeItem('dashboard');
   location.replace('/');
 }
@@ -55,7 +56,7 @@ async function api(path, body) {
   if (response.status === 404 && !response.headers.get('content-type')?.includes('application/json'))
     throw new Error('Restart Sout to load the updated dashboard.');
   const result = await response.json();
-  if (response.status === 401 && token) signOut();
+  if (response.status === 401 && token) signOut(true);
   if (!response.ok) throw new Error(result.error);
   return result;
 }
@@ -126,7 +127,7 @@ function renderHistory() {
     const bars = element('div', null, 'wave');
     wave(bars, 25);
     empty.append(bars, element('h2', 'Ready for a sound check'),
-      element('p', 'Your test messages and readings will appear here.'));
+      element('p', 'Your messages and readings will appear here.'));
     container.append(empty);
   }
   for (const row of state.history) {
@@ -154,7 +155,7 @@ function renderHistory() {
       container.append(box);
       continue;
     }
-    const edit = element('button', row.provider === 'ba9chich-approved' ? 'Copy to manual test' : 'Edit reading', 'link');
+    const edit = element('button', !state.hosted && row.provider === 'ba9chich-approved' ? 'Copy to manual test' : 'Edit reading', 'link');
     edit.onclick = () => {
       $('original').value = row.original;
       $('amount').value = row.amount;
@@ -166,7 +167,7 @@ function renderHistory() {
   }
   $('reports').replaceChildren();
   if (!$('stats').hidden) loadMeasurements();
-  if (!state.stats.length) $('reports').append(element('p', 'No completed tests yet.'));
+  if (!state.stats.length) $('reports').append(element('p', 'No completed playbacks yet.'));
   for (const report of state.stats) {
     const section = element('article');
     section.append(element('strong', report.label),
@@ -186,11 +187,20 @@ async function refresh(initial = false) {
   state = data;
   if (initial) {
     settingsForm();
-    selectExample(0);
+    if (state.hosted) {
+      $('setup').hidden = false;
+      $('editorTitle').textContent = 'Saved pronunciation';
+      for (const selector of ['#example', '#studio .fields', '#studio .actions', '#studio .actions + small'])
+        document.querySelector(selector).hidden = true;
+      $('reading').placeholder = 'Save your preferred reading for this exact phrase';
+      $('expiry').textContent = 'Sign in again at ' + new Date(state.expires).toLocaleTimeString() + ' · Your player stays connected';
+    } else selectExample(0);
     setOptions('converter', state.converters);
     setOptions('speech', state.voices);
     providerNotice();
+    if (state.hosted) $('notice').textContent = 'Save a reading to reuse it privately in your room.';
     $('mode').textContent = state.voices.length + state.converters.length === 2 ? 'Simulation only' : 'Providers enabled';
+    if (state.hosted) $('mode').textContent = state.connection.approval.issue ? 'Paid playback unavailable' : 'Manual approval';
     $('workspace').hidden = false;
   }
   $('name').textContent = state.name;
@@ -199,10 +209,11 @@ async function refresh(initial = false) {
     element('div', state.usage.characters + ' / ' + state.caps.chars + ' chars'),
     element('div', 'Reserved ' + money(state.usage.reservedUsd ?? state.usage.estimate)));
   $('status').textContent = state.online ? 'Overlay ready' : state.audio.state === 'blocked' ?
-    'Audio blocked' : state.audio.state === 'connecting' ? 'Checking audio' : 'OBS disconnected';
+    'Audio blocked' : state.audio.state === 'connecting' ? 'Checking audio' : 'Player disconnected';
   $('status').classList.toggle('online', state.online);
   $('help').textContent = audioHelp(state.audio);
   $('minimum').textContent = state.settings.enabled ? 'Minimum ' + state.settings.minimum + ' diamonds' : 'TTS off';
+  if (state.hosted) $('setupVoice').textContent = $('minimum').textContent + ' · ' + labels[state.settings.donationSpeech] + ' · Voice ' + state.settings.voice;
   webhook.render(state.connection, state.audio, state.donationModels, !!state.offAir);
   if (state.offAir) guide.render(state);
   $('count').textContent = state.pending + ' waiting';
@@ -230,6 +241,8 @@ async function submit(privateTest) {
   toast(result.reason || (privateTest ? 'Private preview queued' :
     state.online ? 'Sent to overlay' : 'Queued. Open your overlay to play.'));
 }
+$('setupSettings').onclick = () => document.querySelector('[data-page="settings"]').click();
+$('setupHook').onclick = () => $('connect').click();
 action($('logout'), async () => { await api('logout', {}); signOut(); });
 action($('preview'), () => submit(true));
 action($('send'), () => submit(false));
@@ -258,7 +271,11 @@ action($('open'), async () => {
   if (!page) throw new Error('Allow popups or copy the OBS link.');
   page.opener = null;
   page.sessionStorage.removeItem('dashboard');
-  try { page.location.replace((await api('link', {})).link); }
+  try {
+    const url = new URL((await api('link', {})).link);
+    url.searchParams.set('browser', '1');
+    page.location.replace(url.href);
+  }
   catch (error) { page.close(); throw error; }
 });
 action($('copy'), async () => {
@@ -268,20 +285,24 @@ action($('copy'), async () => {
 action($('rotate'), async () => {
   if (!confirm('Disconnect all overlays and invalidate your old OBS link?')) return;
   await api('link', { rotate: true });
-  toast('Link rotated. Copy the new link into OBS.');
+  toast('Link rotated. Reopen the player or copy the replacement link.');
 });
 
 async function start() {
   if (!token) {
     const { demo, offAir } = await api('info');
     if (offAir) {
-      document.querySelector('#demos p').textContent = 'Select Makki to test one synthetic donation in a temporary OBS recording. Stay off-air.';
+      document.querySelector('#demos p').textContent = 'Select Makki to test one synthetic donation in your browser. Stay off-air. No OBS needed.';
       document.querySelector('[data-demo="Gouba"]').hidden = true;
       document.querySelector('#demos small').textContent = 'No provider call until you explicitly approve charges.';
     }
     $('login').hidden = false;
     $('demos').hidden = !demo;
     $('credentials').hidden = demo;
+    if (!demo && sessionStorage.getItem('expired')) {
+      sessionStorage.removeItem('expired');
+      $('loginHelp').textContent = 'Your session ended. Sign in again to review donations. Your private player has its own link.';
+    }
     for (const b of document.querySelectorAll('[data-demo]')) action(b, () => login({ demo: b.dataset.demo }));
     $('credentials').onsubmit = e => {
       e.preventDefault();

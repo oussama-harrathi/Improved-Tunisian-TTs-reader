@@ -159,6 +159,10 @@ dialog::backdrop { background:#11152b80 }
 #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); padding:12px 20px; border-radius:12px; background:#22263f; color:white; z-index:20; width:max-content; max-width:92vw; box-shadow:0 4px 12px #1112 }
 html:has(.overlay),.overlay { background:transparent }
 .overlay { display:grid; align-content:center; justify-items:center; gap:12px; min-height:100vh }
+.overlay.browser-player { padding:24px; background:radial-gradient(ellipse at top,#4635a4,#171738); text-align:center }
+.browser-player::before { content:'Sout  ·  Private player'; color:#cbff84; font-size:1.55rem; font-weight:700 }
+#setup { margin-bottom:18px }
+#setup .title { flex-wrap:wrap }
 #overlayStatus:not(:empty),#alert { background:#171738ed; color:white; padding:14px 22px; border-radius:16px; max-width:min(90vw,640px); overflow-wrap:anywhere }
 #alert strong { color:#c8fe7e }
 #alert p { font-size:1.4rem; color:white; margin-top:6px }

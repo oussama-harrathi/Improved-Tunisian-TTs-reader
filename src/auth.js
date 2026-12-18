@@ -27,7 +27,7 @@ export async function signIn(db, cfg, body, request = fetch) {
     check(['Gouba', 'Makki'].includes(body.demo), 'Unknown demo', 401);
     user = await account(db, cfg, 'demo:' + body.demo, body.demo, body.demo === 'Gouba' ? 10 : 2);
   } else {
-    check(typeof body.email === 'string' && typeof body.password === 'string', 'Sign in required', 401);
+    check(!('demo' in body) && typeof body.email === 'string' && typeof body.password === 'string', 'Sign in required', 401);
     const response = await request(cfg.supabase + '/auth/v1/token?grant_type=password', {
       method: 'POST', signal: AbortSignal.timeout(7000), redirect: 'error',
       headers: { apikey: cfg.publishable, 'Content-Type': 'application/json' },
@@ -35,10 +35,11 @@ export async function signIn(db, cfg, body, request = fetch) {
     });
     check(response.ok, 'Sign in failed', 401);
     const { user: identity, expires_in } = await response.json();
-    check(identity?.email_confirmed_at && cfg.users.includes(identity.id) && expires_in > 0,
+    check(identity?.email_confirmed_at && cfg.users.includes(identity.id) && Number.isFinite(expires_in) && expires_in > 0,
       'Account is not enabled', 403);
     ttl = Math.min(3600, expires_in);
-    user = await account(db, cfg, 'supabase:' + identity.id, identity.email.split('@')[0]);
+    const name = cfg.names?.get(identity.id) || identity.email.split('@')[0];
+    user = await account(db, cfg, 'supabase:' + identity.id, name, name === 'Gouba' ? 10 : name === 'Makki' ? 2 : 0);
   }
   const session = random();
   await db.one('INSERT INTO sessions(digest,owner,expires) VALUES($1,$2,$3)',

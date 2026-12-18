@@ -152,6 +152,7 @@ try {
   await page.getByText(/New delivery received/).waitFor();
   await page.locator('#webhookInbox').getByText(/Skipped · Below minimum/).waitFor();
   await page.locator('#webhookInbox').getByText(/Sender authentication not verified/).waitFor();
+  await page.locator('#webhookInbox summary').first().click();
   const inbox = await page.locator('#webhookInbox').innerText();
   assert.match(inbox, /Payment -2/);
   assert.match(inbox, /X-Test-Signature · Apparent encoding hex/i);
@@ -173,7 +174,7 @@ try {
   page.once('dialog', d => d.accept());
   await page.locator('#webhookInbox').getByText('Confirm & play private cue').click();
   await page.locator('#webhookInbox').getByText('Private cue · played').waitFor();
-  const approve = page.locator('#webhookInbox').getByRole('button', { name: 'Approve & play on OBS' });
+  const approve = page.locator('#webhookInbox').getByRole('button', { name: 'Approve & play' });
   const before = [conversions.length, streams.length];
   page.once('dialog', d => d.dismiss());
   await approve.click();
@@ -187,10 +188,10 @@ try {
   assert.deepEqual(streams.at(-1), { model: 'eleven_v4_turbo', voice: 'browserVoiceID', text: 'هاذي أحلى حاجة' });
   await page.reload();
   await page.locator('#lastDelivery').getByText('Completed').waitFor();
-  await page.locator('#history').getByText(/Ba9chich · Payment 71001 · OBS/).waitFor();
+  await page.locator('#history').getByText(/Ba9chich · Payment 71001 · Player/).waitFor();
   await page.locator('#history').getByText(/Manual test/).first().waitFor();
   await page.click('[data-page="stats"]');
-  await page.locator('#conversions').getByText(/Ba9chich · Payment 71001 · OBS/).waitFor();
+  await page.locator('#conversions').getByText(/Ba9chich · Payment 71001 · Player/).waitFor();
   await page.click('[data-page="studio"]');
   await page.click('#connect');
   assert.equal(await deliver(71001, 12, 'Different text'), 200);

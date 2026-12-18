@@ -2,8 +2,10 @@ import { player } from './player.js';
 const status = document.querySelector('#overlayStatus');
 const button = document.querySelector('#unlock');
 const alert = document.querySelector('#alert');
+const browser = new URLSearchParams(location.search).get('browser') === '1';
+document.body.classList.toggle('browser-player', browser);
 const token = location.hash.slice(1) || sessionStorage.getItem('obs');
-history.replaceState(null, '', '/overlay');
+history.replaceState(null, '', browser ? '/overlay?browser=1' : '/overlay');
 if (token) sessionStorage.setItem('obs', token);
 const socket = io({ auth: { role: 'overlay', token } });
 let timer, statusTimer, attempt = 0;
@@ -19,7 +21,7 @@ function show(title, text) {
   timer = setTimeout(() => { alert.hidden = true; }, 5500);
 }
 function blocked() {
-  feedback('Audio blocked. In OBS, choose Interact → Enable audio.');
+  feedback(browser ? 'Audio blocked. Enable audio below, then return to Studio.' : 'Audio blocked. In OBS, choose Interact → Enable audio.');
   button.hidden = false;
   button.disabled = false;
   if (socket.connected) socket.emit('blocked');
@@ -41,15 +43,16 @@ async function ready() {
 button.onclick = ready;
 socket.on('connect', ready);
 socket.on('active', active => {
-  feedback(active ? 'Audio ready' : 'Standby · Another overlay is active');
-  if (active) statusTimer = setTimeout(() => feedback(''), 1800);
+  feedback(active ? (browser ? 'Audio ready · Keep this tab open and unmuted. Return to Studio to approve donations.' : 'Audio ready') :
+    'Standby · Another player is active');
+  if (active && !browser) statusTimer = setTimeout(() => feedback(''), 1800);
 });
 socket.on('alert', data => show(data.reason, data.text));
 socket.on('connect_error', () => feedback(socket.active ? 'Reconnecting to Sout…' :
-  'Link expired or invalid. Copy a new OBS link from Sout.'));
+  'Link expired or invalid. Open a new player from Sout.'));
 socket.on('disconnect', reason => {
   attempt++;
   button.hidden = true;
   alert.hidden = true;
-  feedback(reason === 'io server disconnect' ? 'Access revoked. Replace this OBS link.' : 'Reconnecting…');
+  feedback(reason === 'io server disconnect' ? 'Access revoked. Reopen the player from Sout.' : 'Reconnecting…');
 });

@@ -20,6 +20,7 @@
         <small>Simulated donations · Local audio cue by default</small>
       </div>
       <form id="credentials" hidden>
+        <p id="loginHelp">Sign in with the private beta account your administrator created.</p>
         <label>Email<input type="email" name="email" autocomplete="username" required></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
         <button>Sign in</button>
@@ -43,16 +44,24 @@
     <main class="content">
       <header><h1 id="heading">Studio</h1><span class="badge" id="mode">Simulation</span></header>
       <section id="studio">
+        <section id="setup" class="card" hidden>
+          <div class="title"><h2>Set up your stream</h2><small id="expiry"></small></div>
+          <div class="guide-steps">
+            <section><strong>1 · Voice &amp; minimum</strong><p id="setupVoice"></p><button class="link" id="setupSettings">Edit settings</button></section>
+            <section><strong>2 · Connect Ba9chich</strong><p>Copy your private URL, enable it in Ba9chich and save.</p><button class="link" id="setupHook">Open inbox</button></section>
+            <section><strong>3 · Open your player</strong><p>Keep one player tab open. Check each payment in Ba9chich before approving it.</p></section>
+          </div>
+        </section>
         <section id="guide" hidden class="card">
-          <div class="title"><h2>Off-air recording test</h2><button class="link" id="endTest">End test &amp; exit</button></div>
+          <div class="title"><h2>Off-air sound check</h2><button class="link" id="endTest">End test &amp; exit</button></div>
           <small>Temporary Makki room · Changes stay here. Close this test with End test or Ctrl+C in its terminal.</small>
           <div class="guide-steps">
             <section><strong>1 · Check Makki</strong><p id="guideVoice"></p><small id="guideSettings"></small></section>
-            <section><strong>2 · Connect one source</strong>
-              <p>Close extra overlays. Copy the private OBS link below into one OBS Browser Source. Keep it off stream.</p>
-              <small>Check the source is unmuted and routed to a recording track in OBS.</small></section>
-            <section><strong>3 · Start recording</strong>
-              <p>Stay off-air. Start a local OBS recording, then create the sample and review it below.</p>
+            <section><strong>2 · Open browser player</strong>
+              <p>Click Open player below. Enable audio there if prompted, then return here. Leave just one unmuted player open.</p>
+              <small>Optional OBS test later? Use Copy OBS link instead and start a local recording.</small></section>
+            <section><strong>3 · Listen once</strong>
+              <p>Create a sample, check the text, approve it and listen for one spoken Tunisian sentence.</p>
               <small>The sample is free. Only explicit approval enables paid providers for this payment.</small></section>
           </div>
         </section>
@@ -62,7 +71,7 @@
           <h2>Stream playback</h2>
           <p id="help">Open the overlay here or paste its link into an OBS Browser Source.</p>
           <div class="row">
-            <button id="open">Open overlay ↗</button>
+            <button id="open">Open player ↗</button>
             <button class="glass" id="copy"><svg><use href="#copyIcon"/></svg>Copy OBS link</button>
             <button class="link" id="rotate">Rotate link</button>
           </div>
@@ -75,14 +84,14 @@
         </section>
         <div id="lastDelivery" hidden></div>
         <section id="guideResult" class="card" hidden>
-          <h2>Recording check</h2>
+          <h2>Playback check</h2>
           <p id="guideReading" dir="auto"></p>
           <p id="guideProviders"></p>
           <small id="guideTimings"></small>
           <p id="guideAudit" role="status"></p>
           <button id="guideReload" class="secondary" hidden>Refresh &amp; check for replay</button>
           <div id="guideConfirm" hidden>
-            <p>Stop recording and listen back. Did the sentence play exactly once? An overlay event cannot prove audible sound.</p>
+            <p>Did you hear the sentence exactly once, with no repeat on refresh? Only you can confirm audible sound.</p>
             <div class="row"><button id="heardOnce">Yes, exactly once</button>
               <button id="heardIssue" class="secondary">No, troubleshoot</button></div>
           </div>
@@ -90,7 +99,7 @@
         </section>
         <div class="columns">
           <section class="card">
-            <div class="title"><h2>Test donation</h2><button class="link" id="example">Next example ↻</button></div>
+            <div class="title"><h2 id="editorTitle">Test donation</h2><button class="link" id="example">Next example ↻</button></div>
             <label>Original message<textarea id="original" dir="auto" maxlength="350" rows="2"></textarea></label>
             <div class="row fields">
               <label>Diamonds<input id="amount" type="number" value="10" min="0" max="1000000"></label>
@@ -127,13 +136,13 @@
           <label>Speed <output id="speedOut"></output><input name="speed" type="range" min=".7" max="1.2" step=".05"></label>
         </div>
         <h2>Incoming Ba9chich donations</h2>
-        <small>Each payment needs your approval before Sout can use paid providers or play it on OBS. Manual tests have separate model selectors.</small>
+        <small>Each payment needs your approval before Sout can use paid providers or play it in a browser or OBS.</small>
         <div class="row fields donation-models">
           <label>Conversion model<select name="donationConverter" id="donationConverter"></select></label>
           <label>ElevenLabs speech model<select name="donationSpeech" id="donationSpeech"></select></label>
         </div>
         <label>ElevenLabs voice ID<input name="voice" maxlength="80" required></label>
-        <small>This voice is shared by your approved donations and manual tests. Sout checks access before generating speech.</small>
+        <small>Sout checks access to this voice before generating speech.</small>
         <h2>Moderation &amp; pronunciation</h2>
         <label>Blocked words or phrases <span>· one per line</span><textarea name="blocked" rows="3" dir="auto"></textarea></label>
         <label>Spoken overrides <span>· one word = reading per line</span><textarea name="nicknames" rows="4" placeholder="m3kky = ماكّي"></textarea></label>
@@ -174,7 +183,7 @@
     <details><summary>Replace, pause or disconnect</summary>
       <p>Replacing instantly revokes the old link and enables the new one. Copy the replacement, update Ba9chich and save. Disabling in Sout pauses this URL. Disconnecting revokes it permanently. Disable the webhook in Ba9chich and save there too.</p>
     </details>
-    <p class="hint">Anyone with the URL can submit an event. Verify the payment and message in Ba9chich before approving paid speech on OBS. A private cue plays a free chime in this tab only.</p>
+    <p class="hint">Anyone with the URL can submit an event. Verify the ID, amount and message in Ba9chich before approving paid speech. A private cue plays a free chime in this tab only.</p>
     <div class="row"><button id="watchHook" class="secondary">Watch for delivery</button><button id="checkHook" class="link">Refresh</button></div>
     <div id="hookNotice" role="status"></div>
     <div class="title"><h2 id="inboxHeading">Incoming deliveries</h2>

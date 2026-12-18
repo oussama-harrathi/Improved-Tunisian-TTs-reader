@@ -32,7 +32,7 @@ export function receiver(db, cfg, notify) {
         reset = Date.now() + 60000;
       }
       check(++requests <= 600, 'Rate limited', 429);
-      const route = req.url.split('?', 1)[0];
+      const route = cfg.hosted ? req.url : req.url.split('?', 1)[0];
       const token = route.slice(path.length);
       check(req.method === 'POST' && route.startsWith(path) && /^[\w-]{43}$/.test(token), 'Unavailable', 404);
       const digest = hash(token);

@@ -2,9 +2,13 @@
 
 Run two isolated streamer dashboards and OBS players locally. The default uses deterministic example readings and a short locally generated chime. Ba9chich POSTs go to a private, unverified inbox. No account, payment, hosted database or API key is needed for the demo.
 
-## Guided off-air recording
+## Browser-first private beta
 
-On this Windows checkout, run `.\Sout-Off-Air.cmd` from PowerShell. It uses the bundled Node 24 runtime and opens a temporary loopback dashboard on available ports. Select Makki and follow the recording steps there. A fresh synthetic 10-Diamond event goes through the actual receiver. No tunnel, real payment or webhook clipboard command is needed. The OBS source receives a private temporary link.
+Start with the [single beta checklist](docs/BETA.md) for the Windows sound check, Linux deployment and rollback. OBS is optional.
+
+## Guided browser sound check
+
+On this Windows checkout, run `.\Sout-Off-Air.cmd` from PowerShell. It uses the bundled Node 24 runtime and opens a temporary loopback dashboard on available ports. Select Makki and follow the browser steps there. A fresh synthetic 10-Diamond event goes through the actual receiver. No tunnel, real payment or webhook clipboard command is needed. You can also copy a private link for OBS.
 
 The launcher reads Makki’s settings from `.data/webhook-test/reader.sqlite` in read-only mode when available. Jobs, links, sessions and settings live in memory. Confirming a synthetic donation authorizes live provider usage for that payment independently of the normal server’s `ALLOW_PAID_TESTS` switch. Only the aggregate UTC-day reservations for paid tests persist in `.tools/off-air-budget.sqlite`. The launcher checks those totals plus usage in the webhook-test database. Other instances and provider accounts do not share its ledger. Avoid simultaneous paid testing elsewhere. Exit via **End test & exit** or Ctrl+C.
 
@@ -27,7 +31,7 @@ Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)**. Use that exact loopback
 
 ## First sound check
 
-1. Choose **Gouba**. Open **Voice & filters** and check the inclusive minimum of 10 diamonds. Return to **Studio**, click **Open overlay**, then **Enable audio** if prompted. Wait for **Overlay ready**.
+1. Choose **Gouba**. Open **Voice & filters** and check the inclusive minimum of 10 diamonds. Return to **Studio**, click **Open player**, then **Enable audio** if prompted. Wait for **Overlay ready**.
 2. Open the home address in a separate fresh tab and choose **Makki**. Check the minimum of 2. Open that overlay too. Each dashboard stores its own session in the tab. Duplicating an existing tab can copy the session. Use **Sign out** if needed.
 3. Keep the example and **Local cue**. Send 5 diamonds from Gouba. Expect **Below minimum** and silence. Send a separate 5 from Makki. Only Makki plays. Send 10 from Gouba. Only Gouba plays.
 4. Save a different minimum, stop the server, start it again with `npm.cmd start` and reload. The SQLite database retains the value. Restore 10 and 2 for the original demo.
@@ -50,7 +54,7 @@ The Node suite uses isolated SQLite files and an embedded PostgreSQL build. No l
 - **Edit reading** on an activity entry loads the original and the reading separately. Enter a corrected full phrase, preview, then **Save phrase**. Clear the override to reuse the saved correction. **Forget phrase** removes it. Matches are exact, including punctuation and case.
 - **Voice & filters** controls minimum, volume, browser speed, voice ID, TTS, blocked substrings and word pronunciations. One example is `m3kky = مكّي`. The defaults include `Gouba → ڨوبا`, `Makki / m3kky → ماكّي` and editable `bro = برو`. Turning off TTS clears pending jobs and stops playback.
 - **Measurements** shows a private conversion history and separate playback statistics. **Activity** shows individual readings, errors and timings. The sidebar counts budget reservations for the current UTC day.
-- **Connect Ba9chich** creates a private URL. **Watch for delivery** highlights the next POST even if 1 Diamond falls below the minimum. Check each payment in Ba9chich. A private cue plays one local chime. **Approve & play on OBS** separately authorizes one paid job for that payment. Choose the donation models and voice under **Voice & filters**. Manual Studio tests have their own model selectors.
+- **Connect Ba9chich** creates a private URL. **Watch for delivery** highlights the next POST even if 1 Diamond falls below the minimum. Check each payment in Ba9chich. A private cue plays one local chime. **Approve & play** separately authorizes one paid job for that payment. Choose the donation models and voice under **Voice & filters**. Manual Studio tests have their own model selectors.
 
 ## Test Ba9chich on Windows
 
