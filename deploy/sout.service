@@ -1,0 +1,30 @@
+[Unit]
+Description=Sout private beta
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=90
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=sout
+Group=sout
+WorkingDirectory=/opt/sout/current
+EnvironmentFile=/etc/sout/production.env
+ExecStart=/usr/bin/node index.js --production
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LimitCORE=0
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 # Hosting and provider checklist
 
-This is a later setup guide. Development works offline after npm installation. No public host, cloud account or paid generation is needed to test the repository.
+Use the [private beta launch checklist](BETA.md) for the runnable systemd and Caddy release. This document covers the design and recovery details. The production listeners both bind to loopback. Run one worker on the proxy host. The server holds a PostgreSQL session advisory lock and checks a stored APP_KEY fingerprint before recovering jobs.
 
 ## Release checklist
 
@@ -41,12 +41,12 @@ REVOKE ALL ON SCHEMA reader FROM PUBLIC;
 | `NODE_ENV=production` | Required to disable fake sessions and use PostgreSQL. Local mode binds only to 127.0.0.1. |
 | `PORT` | Port passed by the host. The default is 3000. |
 | `WEBHOOK_PORT` | Separate loopback HTTP port for webhook POSTs, default 3101. |
-| `WEBHOOK_PUBLIC_ORIGIN` | Dedicated HTTPS origin for delivery, without a path. Leave blank for local-only URLs. |
+| `WEBHOOK_PUBLIC_ORIGIN` | Required dedicated HTTPS origin for delivery on a different host name. Leave blank only in local mode. |
 | `PUBLIC_ORIGIN` | Canonical HTTPS origin such as `https://reader.example.org` without a path or trailing slash. |
 | `DATABASE_URL` | Private connection URI for the dedicated schema owner. |
 | `SUPABASE_URL` | Project HTTPS URL without a trailing slash. |
 | `SUPABASE_PUBLISHABLE_KEY` | Project publishable key used server-side to authenticate approved users. |
-| `ALLOWED_USER_IDS` | Comma-separated Supabase Auth UUIDs. Removing a user and restarting removes app and overlay access. |
+| `ALLOWED_USER_IDS` | Comma-separated Supabase Auth UUIDs. Map each to `MAKKI_USER_ID` or `GOUBA_USER_ID`. Removing a user and restarting removes app and overlay access. |
 | `APP_KEY` | 32 cryptographically random bytes in 64 hex characters. Independent of database, auth and provider keys. |
 | Provider settings and budgets | See [the Windows guide](../README.md). Leave paid testing disabled until the pilot explicitly requires it. |
 

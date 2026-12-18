@@ -4,11 +4,11 @@ const stages = {
 };
 
 export function audioHelp(audio) {
-  if (audio.state === 'blocked') return 'Audio blocked. Right-click the OBS Browser Source → Interact → Enable audio.';
-  if (audio.state === 'connecting') return 'Checking browser audio. If prompted, use Interact → Enable audio.';
-  if (!audio.ready) return 'Disconnected. Copy the OBS link into a Browser Source or refresh the existing source.';
-  if (audio.count > 1) return 'Multiple overlays connected. Close extra browser tabs so only OBS receives audio.';
-  return 'One overlay is ready. Check the recording to verify sound.';
+  if (audio.state === 'blocked') return 'Click Enable audio in the player tab. In OBS, use Interact → Enable audio.';
+  if (audio.state === 'connecting') return 'Checking audio. Look for an Enable audio button in the player.';
+  if (!audio.ready) return 'Open your player in a browser tab or copy the private link into OBS.';
+  if (audio.count > 1) return 'Multiple players connected. First ready plays. Close any extras.';
+  return 'One player is ready. Keep it open and unmuted.';
 }
 
 export function timings(m) {
@@ -23,7 +23,7 @@ export function playbackStatus({ state, reason }) {
 }
 
 export function sourceLabel({ provider, payment }) {
-  if (provider === 'ba9chich-approved') return 'Ba9chich · Payment ' + payment + ' · OBS';
+  if (provider === 'ba9chich-approved') return 'Ba9chich · Payment ' + payment + ' · Player';
   if (provider === 'ba9chich-cue') return 'Ba9chich · Payment ' + payment + ' · Private cue';
   return provider === 'preview' ? 'Manual test · Private' : 'Manual test · Overlay';
 }

@@ -38,7 +38,7 @@ export function offAirTest({ api, refresh, action, disconnect }) {
     get('workspace').hidden = true;
     const end = document.createElement('p');
     end.className = 'card';
-    end.textContent = 'Off-air test ended. Remove the temporary OBS source and close this tab.';
+    end.textContent = 'Off-air test ended. Close this tab and the temporary player.';
     document.body.append(end);
   });
   get('guideReload').onclick = () => {
@@ -46,17 +46,17 @@ export function offAirTest({ api, refresh, action, disconnect }) {
     location.reload();
   };
   get('heardOnce').onclick = () => {
-    write('guideVerdict', 'You confirmed one spoken sentence in the recording. Choose End test & exit.');
+    write('guideVerdict', 'You confirmed one spoken sentence. Choose End test & exit.');
   };
   get('heardIssue').onclick = () => {
-    write('guideVerdict', 'Check the OBS mixer, track selection, source volume and extra overlays. Use a fresh sample for another attempt. Approval can incur new charges.');
+    write('guideVerdict', 'Check the OBS mixer if used, browser tab mute, output device and extra players. Use a fresh sample for another attempt. Approval can incur new charges.');
   };
   function render(state) {
     const { settings, offAir, connection, donationModels } = state;
     if (payment !== offAir.payment) write('guideVerdict', '');
     payment = offAir.payment;
     get('guide').hidden = get('guideSample').hidden = false;
-    for (const selector of ['#studio .columns', '#studio .connection', '#open', '#rotate']) {
+    for (const selector of ['#studio .columns', '#studio .connection', '#rotate']) {
       document.querySelector(selector).hidden = true;
     }
     write('mode', 'Off-air · Approval required');

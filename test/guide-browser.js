@@ -36,7 +36,7 @@ export async function guideBrowser(browser) {
     await page.click('#copy');
     await page.waitForFunction(() => !!window.link);
     await page.click('#generateSample');
-    const approve = page.locator('#lastDelivery').getByRole('button', { name: 'Approve & play on OBS' });
+    const approve = page.locator('#lastDelivery').getByRole('button', { name: 'Approve & play' });
     await approve.waitFor();
     assert.ok(await approve.isDisabled());
     const overlay = await context.newPage();

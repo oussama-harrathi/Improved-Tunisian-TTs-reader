@@ -183,20 +183,24 @@ test('a failed conversion gives a safe text alert and processing continues', { t
 });
 
 test('hosted HTTP flow on embedded PostgreSQL excludes demo sessions and requires authorized credentials', async t => {
+  const ids = { a: crypto.randomUUID(), b: crypto.randomUUID() };
   const cfg = config({
     NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://reader.example.org', SUPABASE_URL: 'https://auth.example.org',
-    DATABASE_URL: 'postgres://localhost/reader', SUPABASE_PUBLISHABLE_KEY: 'mock',
-    APP_KEY: randomBytes(32).toString('hex'), ALLOWED_USER_IDS: 'a,b'
+    DATABASE_URL: 'postgres://reader:stub@localhost/reader', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock',
+    WEBHOOK_PUBLIC_ORIGIN: 'https://hooks.example.org',
+    APP_KEY: randomBytes(32).toString('hex'), ALLOWED_USER_IDS: Object.values(ids).join(',')
   });
   const db = await database(cfg, new PGlite());
-  const server = await createReader({ ...cfg, port: 0, host: '127.0.0.1' }, {
+  const runtime = { ...cfg, port: 0 };
+  const server = await createReader(runtime, {
     db, auth: async (_, init) => {
       const { email } = JSON.parse(init.body);
-      return Response.json({ user: { id: email[0], email, email_confirmed_at: 'today' }, expires_in: 300 });
+      return Response.json({ user: { id: ids[email[0]], email, email_confirmed_at: 'today' }, expires_in: 300 });
     }
   });
   t.after(() => server.close());
   const url = await server.listen();
+  runtime.origin = url;
   const call = (path, body, token) => fetch(url + '/api/' + path, {
     method: body ? 'POST' : 'GET', body: JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }
@@ -213,6 +217,6 @@ test('hosted HTTP flow on embedded PostgreSQL excludes demo sessions and require
   assert.equal((await call('settings', { ...(await state(a)).settings, minimum: 20 }, a)).status, 200);
   assert.equal((await state(b)).settings.minimum, 0);
   assert.equal((await state(a)).settings.minimum, 20);
-  assert.equal((await call('test', { original: 'مرحبا', amount: 30, paid: true, speech: 'eleven_v4_turbo' }, a)).status, 403);
+  assert.equal((await call('test', { original: 'مرحبا', amount: 30, paid: true, speech: 'eleven_v4_turbo' }, a)).status, 404);
   assert.equal((await call('link', {}, a)).status, 200);
 });

@@ -1,0 +1,27 @@
+{
+	admin off
+	auto_https disable_redirects
+	# Never retain proxy errors containing request URIs or headers.
+	log default {
+		output discard
+	}
+}
+
+__PUBLIC_ORIGIN__ {
+	@private path /webhooks/* /webhook /api/test /api/off-air/*
+	respond @private 404
+	reverse_proxy 127.0.0.1:__PORT__
+}
+
+__WEBHOOK_PUBLIC_ORIGIN__ {
+	@payment {
+		method POST
+		expression `{http.request.orig_uri}.matches('^/webhooks/ba9chich/[A-Za-z0-9_-]{43}$')`
+	}
+	handle @payment {
+		reverse_proxy 127.0.0.1:__WEBHOOK_PORT__
+	}
+	handle {
+		respond 404
+	}
+}

@@ -136,7 +136,7 @@ Set-Location 'C:\Users\harra\Desktop\Improved-Tunisian-TTs-reader'
 Get-Clipboard -Raw | & '.\.tools\node-v24.24.0-win-x64\node.exe' '.\scripts\test-delivery.js'
 ```
 
-4. Expect HTTP 200 and **Pending approval** with no provider charge. For an actual delivery, independently check the payment and message in Ba9chich. Use **Older deliveries** to find the first receipt if a duplicate is on top. **Approve & play on OBS** asks for explicit paid confirmation. A private cue only plays a local chime.
+4. Expect HTTP 200 and **Pending approval** with no provider charge. For an actual delivery, independently check the payment and message in Ba9chich. Use **Older deliveries** to find the first receipt if a duplicate is on top. **Approve & play** asks for explicit paid confirmation. A private cue only plays a local chime.
 5. After confirmation, watch **Queued → Converting → Generating speech → Playing → Completed**. Fast stages can finish between screen updates. Check OBS audio and **Measurements** for the Ba9chich payment ID, returned model, token usage, estimated token cost and timing. Queue wait starts at approval. Saved phrases, Arabic passthrough and cache hits can bypass conversion. Speech can still cost money. A full uncached run normally reserves two calls.
 6. Refresh the dashboard and check that the same payment cannot be approved again. Failed, skipped and interrupted approvals remain closed to avoid repeat billing or playback. Use a new synthetic delivery for another test. Stop Sout with Ctrl+C when finished. To return to simulation in the same window, set `$env:ALLOW_PAID_TESTS = 'no'` and run `node --env-file=.env index.js`.
 

@@ -2,6 +2,10 @@ node_modules/
 .env
 .env.*
 !.env.example
+production.env
+*.pem
+*.key
+sout-beta.tar.gz
 .data/
 .tools/
 *.log

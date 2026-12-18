@@ -96,7 +96,7 @@ export function conversionHistory(api) {
       if (request !== version) return;
       next = data.next;
       target.replaceChildren(...data.rows.map(conversion));
-      if (!data.rows.length) target.append(node('small', 'No tests yet.'));
+      if (!data.rows.length) target.append(node('small', 'No conversions yet.'));
       get('paging').hidden = !next && !before;
       get('newer').disabled = !before;
       get('older').disabled = !next;

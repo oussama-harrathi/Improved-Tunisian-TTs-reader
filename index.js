@@ -2,6 +2,8 @@ import { config, Problem } from './src/config.js';
 import { createReader } from './src/server.js';
 
 try {
+  if (process.argv.includes('--production') && process.env.NODE_ENV !== 'production')
+    throw new Problem('Production service requires NODE_ENV=production');
   const cfg = config();
   const reader = await createReader(cfg);
   const origin = await reader.listen();

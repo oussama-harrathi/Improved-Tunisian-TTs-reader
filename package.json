@@ -6,6 +6,8 @@
   "type": "module",
   "engines": { "node": ">=24.14.0" },
   "scripts": {
+    "bundle": "node scripts/bundle.js",
+    "test:beta": "node test/beta.js",
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "start": "node --env-file-if-exists=.env index.js",
     "test": "node --test \"test/*.test.js\"",

@@ -82,19 +82,20 @@ export function webhookPanel({ api, refresh, toast, player }) {
     const selected = models[converter] + ' → ElevenLabs ' + speechLabels[speech];
     const blocked = issue || ((!audio.ready || (guided && audio.count !== 1)) && audioHelp(audio));
     const row = text('div', '', 'row obs-actions');
-    const approve = text('button', 'Approve & play on OBS');
+    const approve = text('button', 'Approve & play');
     approve.disabled = !!blocked;
     const detail = text('small', blocked || 'Paid · ' + selected);
     button(approve, async () => {
       const instruction = guided ? 'Local synthetic payment ' + event.paymentID +
         '. Enable live providers for this sample only? Your existing API accounts may be charged.' :
-        'Verify payment ' + event.paymentID + ' and its message in Ba9chich first. The sender is unverified.';
+        'Check the ID, amount and message against Ba9chich first. The sender is unverified.\nPayment ' +
+        event.paymentID + ' · ' + event.amount + ' ' + event.asset + '\n“' + event.message + '”';
       if (!confirm(instruction + '\n\n' + selected + '\nVoice ' + voice +
-        '\n\nAllow paid generation and play once on your OBS overlay?')) return;
+        '\n\nAllow provider charges and play once on your active player?')) return;
       try {
         const result = await api('ba9chich/approve', { receipt: event.receipt, version, paid: true,
           ...(guided ? { offAirConsent: true } : {}) });
-        notice(result.duplicate ? 'Already approved. No second playback.' : 'Approved for OBS.');
+        notice(result.duplicate ? 'Already approved. No second playback.' : 'Approved for your player.');
       } catch (error) {
         detail.textContent = error.message;
         throw error;
@@ -125,20 +126,23 @@ export function webhookPanel({ api, refresh, toast, player }) {
     text('small', 'Delivery received — unverified · Sender authentication not verified' +
       (event.current ? '' : ' · Previous URL')));
     if (event.status === 'Duplicated') box.append(text('small', 'Duplicate ignored. Showing the first receipt for this payment.'));
-    if (!original && event.playback) box.append(text('strong', 'OBS · ' + stage, 'obs-status ' + event.playback.state));
+    if (!original && event.playback) box.append(text('strong', 'Player · ' + stage, 'obs-status ' + event.playback.state));
     if (event.canApprove) box.append(approvalControls(event, online, models));
     if (!latest) {
+      const diagnostics = document.createElement('details');
+      diagnostics.append(text('summary', 'Header diagnostics'));
       if (event.diagnostics) {
         const { signatures, timestamp } = event.diagnostics;
         for (const header of signatures) {
-          box.append(text('small', header.name + ' · Apparent encoding ' + header.encoding));
+          diagnostics.append(text('small', header.name + ' · Apparent encoding ' + header.encoding));
         }
-        if (!signatures.length) box.append(text('small', 'No signature-like header detected.'));
-        box.append(text('small', 'Timestamp header ' + (timestamp ? 'present' : 'absent')));
+        if (!signatures.length) diagnostics.append(text('small', 'No signature-like header detected.'));
+        diagnostics.append(text('small', 'Timestamp header ' + (timestamp ? 'present' : 'absent')));
       } else {
-        box.append(text('small', (event.signatureHint ? 'Signature-like header present. ' : '') +
+        diagnostics.append(text('small', (event.signatureHint ? 'Signature-like header present. ' : '') +
           'Detailed header diagnostics unavailable for this older delivery.'));
       }
+      box.append(diagnostics);
       if (event.cue) box.append(text('small', 'Private cue · ' + event.cue));
       else if (event.eligible) {
         const play = text('button', 'Confirm & play private cue', 'secondary');

@@ -1,4 +1,8 @@
 -- Run as the backend's dedicated database owner, outside exposed API schemas.
+CREATE TABLE IF NOT EXISTS key_guard (
+  id INTEGER PRIMARY KEY CHECK (id=1), fingerprint TEXT NOT NULL
+);
+ALTER TABLE key_guard ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON SCHEMA reader FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA reader FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA reader FROM PUBLIC;

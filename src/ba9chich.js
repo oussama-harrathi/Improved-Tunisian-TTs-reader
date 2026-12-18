@@ -168,6 +168,7 @@ export async function receive(db, { token, raw, rawHeaders }, cfg) {
 }
 
 function providerIssue(cfg, settings) {
+  if (cfg.hosted && !cfg.live) return 'Paid playback is off. Ask the administrator to enable it after setup.';
   if (!cfg.live) return 'Provider use is disabled. Start the off-air test or enable providers on the server.';
   if (!cfg[settings.donationConverter]) return 'Selected converter unavailable. Check Voice & filters.';
   if (!cfg.eleven) return 'Set ELEVENLABS_API_KEY privately and restart Sout.';
